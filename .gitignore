@@ -1,0 +1,7 @@
+*.log
+*.bak
+*.tmp
+Thumbs.db
+.DS_Store
+desktop.ini
+_*.py
