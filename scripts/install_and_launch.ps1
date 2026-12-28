@@ -4,63 +4,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common_l4d2.ps1')
+
 $UsbRoot = Split-Path -Parent $PSScriptRoot
 $PackDir = Join-Path $UsbRoot 'pack'
 
-function Find-L4D2Dir {
-    # 1. Registry + libraryfolders.vdf
-    $regSteam = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
-    if (-not $regSteam) {
-        $regSteam = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam' -ErrorAction SilentlyContinue).InstallPath
-    }
-    $libs = New-Object System.Collections.Generic.List[string]
-    if ($regSteam) {
-        $regSteam = $regSteam -replace '/', '\'
-        $libs.Add($regSteam)
-        $vdf = Join-Path $regSteam 'steamapps\libraryfolders.vdf'
-        if (Test-Path $vdf) {
-            $txt = Get-Content $vdf -Raw -ErrorAction SilentlyContinue
-            foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
-                $p = $m.Groups[1].Value -replace '\\\\', '\'
-                if (-not $libs.Contains($p)) { $libs.Add($p) }
-            }
-        }
-    }
-    foreach ($lib in $libs) {
-        $cand = Join-Path $lib 'steamapps\common\Left 4 Dead 2'
-        if (Test-Path (Join-Path $cand 'left4dead2.exe')) {
-            return @{ GameDir = $cand; SteamExe = $(if ($regSteam) { Join-Path $regSteam 'steam.exe' } else { '' }) }
-        }
-    }
-    # 2. Fallback scan common cyber-cafe locations across drives
-    $subPaths = @(
-        'Steam\steamapps\common\Left 4 Dead 2',
-        'SteamLibrary\steamapps\common\Left 4 Dead 2',
-        'Program Files (x86)\Steam\steamapps\common\Left 4 Dead 2',
-        'Program Files\Steam\steamapps\common\Left 4 Dead 2',
-        'Programs\Steam\steamapps\common\Left 4 Dead 2',
-        'Games\Steam\steamapps\common\Left 4 Dead 2',
-        'Games\Left 4 Dead 2',
-        'Online Games\Steam\steamapps\common\Left 4 Dead 2',
-        'Online Games\Left 4 Dead 2',
-        'Game Online\Left 4 Dead 2',
-        'Left 4 Dead 2'
-    )
-    foreach ($drv in (Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -match '^[A-Z]:\\$' })) {
-        foreach ($sub in $subPaths) {
-            $cand = Join-Path $drv.Root $sub
-            if (Test-Path (Join-Path $cand 'left4dead2.exe')) {
-                $steamExe = ''
-                if ($regSteam -and (Test-Path (Join-Path $regSteam 'steam.exe'))) { $steamExe = Join-Path $regSteam 'steam.exe' }
-                return @{ GameDir = $cand; SteamExe = $steamExe }
-            }
-        }
-    }
-    return $null
-}
-
 Write-Host '================================================' -ForegroundColor Cyan
-Write-Host '  L4D2 USB 8-12+ PLAYERS & HARDER ZOMBIES PACK' -ForegroundColor Cyan
+Write-Host '  L4D2 USB 7-12 PLAYERS & HARDER ZOMBIES PACK' -ForegroundColor Cyan
 Write-Host '================================================' -ForegroundColor Cyan
 
 if (-not (Test-Path $PackDir)) {
@@ -68,37 +18,36 @@ if (-not (Test-Path $PackDir)) {
     exit 1
 }
 
-$found = $null
-if ($GamePath -and (Test-Path (Join-Path $GamePath 'left4dead2.exe'))) {
-    $regSteam = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
-    $steamExe = if ($regSteam) { Join-Path ($regSteam -replace '/', '\') 'steam.exe' } else { '' }
-    $found = @{ GameDir = $GamePath; SteamExe = $steamExe }
-} else {
-    $found = Find-L4D2Dir
-}
-
-while (-not $found) {
-    Write-Host ''
-    Write-Host 'Khong tu dong tim thay Left 4 Dead 2 tren may nay.' -ForegroundColor Yellow
-    $manual = Read-Host 'Nhap duong dan thu muc Left 4 Dead 2 (vi du D:\SteamLibrary\steamapps\common\Left 4 Dead 2) hoac Enter de thoat'
-    if (-not $manual) { exit 1 }
-    $manual = $manual.Trim('"').Trim()
-    if (Test-Path (Join-Path $manual 'left4dead2.exe')) {
-        $regSteam = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
-        $steamExe = if ($regSteam) { Join-Path ($regSteam -replace '/', '\') 'steam.exe' } else { '' }
-        $found = @{ GameDir = $manual; SteamExe = $steamExe }
-    } else {
-        Write-Host 'Khong thay left4dead2.exe trong thu muc vua nhap. Thu lai!' -ForegroundColor Red
-    }
+$found = Resolve-L4D2Info -GamePath $GamePath -NoPrompt:$InstallOnly
+if (-not $found) {
+    exit 1
 }
 
 $GameDir = $found.GameDir
 $SteamExe = $found.SteamExe
-$TargetDir = Join-Path $GameDir 'left4dead2'
+$TargetDir = $found.TargetDir
 $ManifestPath = Join-Path $TargetDir '_usb_8players_manifest.txt'
+$BackupListPath = Join-Path $TargetDir '_usb_8players_backed_up.txt'
+$BackupDir = Join-Path $TargetDir '_usb_8players_backup'
 
 Write-Host "[OK] Tim thay game: $GameDir" -ForegroundColor Green
-Write-Host 'Dang chep bo plugin vao game (khoang 2-5 giay)...'
+Write-Host 'Dang sao luu file goc va chep bo plugin vao game (khoang 2-5 giay)...'
+
+$prevManifest = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+if (Test-Path $ManifestPath) {
+    foreach ($line in (Get-Content -Path $ManifestPath -Encoding UTF8)) {
+        $trim = $line.Trim()
+        if ($trim) { [void]$prevManifest.Add($trim) }
+    }
+}
+
+$backedUpSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+if (Test-Path $BackupListPath) {
+    foreach ($line in (Get-Content -Path $BackupListPath -Encoding UTF8)) {
+        $trim = $line.Trim()
+        if ($trim) { [void]$backedUpSet.Add($trim) }
+    }
+}
 
 $installedFiles = New-Object System.Collections.Generic.List[string]
 $files = Get-ChildItem -Path $PackDir -Recurse -File
@@ -106,6 +55,18 @@ foreach ($f in $files) {
     $rel = $f.FullName.Substring($PackDir.Length).TrimStart('\')
     $dest = Join-Path $TargetDir $rel
     $destParent = Split-Path -Parent $dest
+
+    # Back up pre-existing vanilla files before first overwrite
+    if ((Test-Path $dest) -and (-not $prevManifest.Contains($rel)) -and (-not $backedUpSet.Contains($rel))) {
+        $bkDest = Join-Path $BackupDir $rel
+        $bkParent = Split-Path -Parent $bkDest
+        if (-not (Test-Path $bkParent)) {
+            New-Item -ItemType Directory -Force -Path $bkParent | Out-Null
+        }
+        Copy-Item -Force -Path $dest -Destination $bkDest
+        [void]$backedUpSet.Add($rel)
+    }
+
     if (-not (Test-Path $destParent)) {
         New-Item -ItemType Directory -Force -Path $destParent | Out-Null
     }
@@ -114,6 +75,11 @@ foreach ($f in $files) {
 }
 
 Set-Content -Path $ManifestPath -Value $installedFiles -Encoding UTF8
+if ($backedUpSet.Count -gt 0) {
+    $sortedBk = $backedUpSet | Sort-Object
+    Set-Content -Path $BackupListPath -Value $sortedBk -Encoding UTF8
+    Write-Host "[OK] Da sao luu $($backedUpSet.Count) file goc vao: $BackupDir" -ForegroundColor Gray
+}
 Write-Host "[OK] Da cai xong $($installedFiles.Count) file vao: $TargetDir" -ForegroundColor Green
 
 # Detect active LAN IPv4
@@ -131,7 +97,7 @@ if ($ips.Count -gt 0) {
 } else {
     Write-Host '  (Khong doc duoc IP LAN - dung nut Invite Friends tren Steam)' -ForegroundColor White
 }
-Write-Host '  Lenh chat huu ich trong game:  !join  |  !away  |  !muladdbot 4' -ForegroundColor Gray
+Write-Host '  Lenh chat huu ich trong game:  !join  |  !away  |  !csm  |  !muladdbot 4' -ForegroundColor Gray
 Write-Host '------------------------------------------------' -ForegroundColor Yellow
 
 if ($InstallOnly) {

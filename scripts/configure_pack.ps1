@@ -1,54 +1,52 @@
+param(
+    [string]$Difficulty = '',
+    [string]$MaxPlayers = '',
+    [string]$MinSurvivors = '',
+    [string]$GamePath = '',
+    [switch]$NonInteractive
+)
+
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common_l4d2.ps1')
+
 $UsbRoot = Split-Path -Parent $PSScriptRoot
 $PackDir = Join-Path $UsbRoot 'pack'
 $PresetsDir = Join-Path $UsbRoot 'presets'
 
-function Find-InstalledTarget {
-    $regSteam = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
-    $libs = New-Object System.Collections.Generic.List[string]
-    if ($regSteam) {
-        $regSteam = $regSteam -replace '/', '\'
-        $libs.Add($regSteam)
-        $vdf = Join-Path $regSteam 'steamapps\libraryfolders.vdf'
-        if (Test-Path $vdf) {
-            $txt = Get-Content $vdf -Raw -ErrorAction SilentlyContinue
-            foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
-                $p = $m.Groups[1].Value -replace '\\\\', '\'
-                if (-not $libs.Contains($p)) { $libs.Add($p) }
-            }
-        }
-    }
-    foreach ($lib in $libs) {
-        $cand = Join-Path $lib 'steamapps\common\Left 4 Dead 2\left4dead2'
-        if (Test-Path (Join-Path $cand '_usb_8players_manifest.txt')) { return $cand }
-    }
-    return $null
+if ($NonInteractive) {
+    $diffChoice = $Difficulty.Trim()
+    $maxChoice = $MaxPlayers.Trim()
+    $botChoice = $MinSurvivors.Trim()
+} else {
+    Write-Host '================================================' -ForegroundColor Cyan
+    Write-Host '  CHINH DO KHO, SO NGUOI & SO BOT MAC DINH' -ForegroundColor Cyan
+    Write-Host '================================================' -ForegroundColor Cyan
+    Write-Host ''
+    Write-Host '1. Chon muc do kho quai:' -ForegroundColor Yellow
+    Write-Host '   [1] Vua tay (tat AI_HardSI, zombie tu giam theo so nguoi, 1 Tank)'
+    Write-Host '   [2] Kho cang (MAC DINH: bat AI_HardSI, 8 quai dac biet, 2 Tank)'
+    Write-Host '   [3] Dia nguc (Sieu dong: bat AI_HardSI, 10-12 quai dac biet, 2-3 Tank)'
+    $diffChoice = if ($Difficulty) { $Difficulty.Trim() } else { (Read-Host 'Nhap 1, 2 hoac 3 (Enter = giu nguyen)').Trim() }
+
+    Write-Host ''
+    Write-Host '2. Chon so nguoi choi toi da:' -ForegroundColor Yellow
+    Write-Host '   [8] 8 nguoi'
+    Write-Host '   [10] 10 nguoi'
+    Write-Host '   [12] 12 nguoi (MAC DINH - khop toi da 12 the HUD)'
+    $maxChoice = if ($MaxPlayers) { $MaxPlayers.Trim() } else { (Read-Host 'Nhap 8, 10 hoac 12 (Enter = giu nguyen)').Trim() }
+
+    Write-Host ''
+    Write-Host '3. So nhan vat toi thieu (co tha bot khong):' -ForegroundColor Yellow
+    Write-Host '   [1] Khong tha bot du co 1-3 nguoi (MAC DINH, chi co nguoi that)'
+    Write-Host '   [4] Giu du 4 nhan vat nhu game goc (thieu nguoi se co bot bu du 4)'
+    Write-Host '   [8] Luon co san du 8 nhan vat ngay tu dau (thieu nguoi se la bot)'
+    $botChoice = if ($MinSurvivors) { $MinSurvivors.Trim() } else { (Read-Host 'Nhap 1, 4 hoac 8 (Enter = giu nguyen)').Trim() }
 }
 
-Write-Host '================================================' -ForegroundColor Cyan
-Write-Host '  CHINH DO KHO, SO NGUOI & SO BOT MAC DINH' -ForegroundColor Cyan
-Write-Host '================================================' -ForegroundColor Cyan
-Write-Host ''
-Write-Host '1. Chon muc do kho quai:' -ForegroundColor Yellow
-Write-Host '   [1] Vua tay (7-8 nguoi: toi da 6 quai dac biet, 1 Tank)'
-Write-Host '   [2] Kho cang (MAC DINH: toi da 8 quai dac biet, 2 Tank)'
-Write-Host '   [3] Dia nguc (Sieu dong: toi da 10-12 quai dac biet, 2-3 Tank)'
-$diffChoice = Read-Host 'Nhap 1, 2 hoac 3 (Enter = giu nguyen)'
-
-Write-Host ''
-Write-Host '2. Chon so nguoi choi toi da:' -ForegroundColor Yellow
-Write-Host '   [8] 8 nguoi'
-Write-Host '   [10] 10 nguoi'
-Write-Host '   [12] 12 nguoi (MAC DINH)'
-Write-Host '   [16] 16 nguoi'
-$maxChoice = Read-Host 'Nhap 8, 10, 12 hoac 16 (Enter = giu nguyen)'
-
-Write-Host ''
-Write-Host '3. So nhan vat toi thieu (co tha bot khong):' -ForegroundColor Yellow
-Write-Host '   [1] Khong tha bot du co 1-3 nguoi (MAC DINH, chi co nguoi that)'
-Write-Host '   [4] Giu du 4 nhan vat nhu game goc (thieu nguoi se co bot bu du 4)'
-Write-Host '   [8] Luon co san du 8 nhan vat ngay tu dau (thieu nguoi se la bot)'
-$botChoice = Read-Host 'Nhap 1, 4 hoac 8 (Enter = giu nguyen)'
+if ($maxChoice -and ($maxChoice -notin @('8', '10', '12'))) {
+    Write-Host "[BO QUA] So nguoi khong hop le ('$maxChoice'). Chi ho tro 8, 10 hoac 12 nguoi de khop HUD." -ForegroundColor Yellow
+    $maxChoice = ''
+}
 
 $presetMap = @{
     '1' = '1_vua_tay'
@@ -57,17 +55,40 @@ $presetMap = @{
 }
 
 $targets = @($PackDir)
-$installed = Find-InstalledTarget
-if ($installed) { $targets += $installed }
+$info = Find-L4D2Info -GamePath $GamePath
+if ($info -and (Test-Path (Join-Path $info.TargetDir '_usb_8players_manifest.txt'))) {
+    $targets += $info.TargetDir
+} elseif (-not $NonInteractive) {
+    Write-Host '[LUU Y] Chua thay ban mod da cai tren may nay -> chi cap nhat thu muc pack/.' -ForegroundColor Yellow
+}
 
 foreach ($t in $targets) {
     if ($diffChoice -and $presetMap.ContainsKey($diffChoice)) {
         $src = Join-Path $PresetsDir $presetMap[$diffChoice]
-        Copy-Item -Force (Join-Path $src 'coop.cfg') (Join-Path $t 'addons\sourcemod\data\l4dinfectedbots\coop.cfg')
-        Copy-Item -Force (Join-Path $src 'usb_difficulty.cfg') (Join-Path $t 'cfg\usb_difficulty.cfg')
+        $coopDest = Join-Path $t 'addons\sourcemod\data\l4dinfectedbots\coop.cfg'
+        $diffDest = Join-Path $t 'cfg\usb_difficulty.cfg'
+        $aiDest = Join-Path $t 'cfg\sourcemod\AI_HardSI.cfg'
+        $hordeCfg = Join-Path $t 'cfg\sourcemod\usb_dynamic_horde.cfg'
+
+        foreach ($d in @((Split-Path -Parent $coopDest), (Split-Path -Parent $diffDest), (Split-Path -Parent $aiDest))) {
+            if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+        }
+
+        Copy-Item -Force (Join-Path $src 'coop.cfg') $coopDest
+        Copy-Item -Force (Join-Path $src 'usb_difficulty.cfg') $diffDest
+        Copy-Item -Force (Join-Path $src 'AI_HardSI.cfg') $aiDest
+
+        if (Test-Path $hordeCfg) {
+            $htxt = Get-Content $hordeCfg -Raw
+            $htxt = [regex]::Replace($htxt, 'usb_horde_tier\s+"?\d+"?', "usb_horde_tier `"$diffChoice`"")
+            Set-Content -Path $hordeCfg -Value $htxt -Encoding UTF8 -NoNewline
+        } else {
+            $hordeContent = "// L4D2 USB Dynamic Horde Scaler config`r`nusb_horde_scale_enable `"1`"`r`nusb_horde_tier `"$diffChoice`"`r`n"
+            Set-Content -Path $hordeCfg -Value $hordeContent -Encoding UTF8 -NoNewline
+        }
     }
 
-    if ($maxChoice -in @('8', '10', '12', '16')) {
+    if ($maxChoice -in @('8', '10', '12')) {
         $ls = Join-Path $t 'cfg\listenserver.cfg'
         if (Test-Path $ls) {
             $txt = Get-Content $ls -Raw
@@ -98,5 +119,7 @@ foreach ($t in $targets) {
     Write-Host "[OK] Da cap nhat cau hinh tai: $t" -ForegroundColor Green
 }
 
-Write-Host ''
-Write-Host 'Xong! Neu game dang mo, hay doi map hoac mo lai phong de ap dung.' -ForegroundColor Cyan
+if (-not $NonInteractive) {
+    Write-Host ''
+    Write-Host 'Xong! Neu game dang mo, hay doi map hoac mo lai phong de ap dung.' -ForegroundColor Cyan
+}

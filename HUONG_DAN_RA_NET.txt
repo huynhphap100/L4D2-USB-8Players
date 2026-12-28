@@ -1,11 +1,12 @@
 ================================================================
-   HƯỚNG DẪN CHƠI LEFT 4 DEAD 2 (7–12+ NGƯỜI + QUÁI KHÓ) RA NET
+   HƯỚNG DẪN CHƠI LEFT 4 DEAD 2 (7–12 NGƯỜI + QUÁI KHÓ) RA NET
 ================================================================
 
 1. TRÊN MÁY LÀM CHỦ PHÒNG (CHỈ 1 MÁY CÀI)
    - Cắm USB vào máy.
    - Bấm đúp file:  1_CAI_VA_MO_GAME_HOST.bat
-   - Chờ 2–5 giây để bộ plugin tự chép vào thư mục Left 4 Dead 2.
+   - Script tự tìm game, sao lưu file gốc bị ghi đè (ví dụ listenserver.cfg),
+     chép bộ plugin vào Left 4 Dead 2 trong 2–5 giây.
    - Màn hình sẽ hiện địa chỉ IP mạng LAN (ví dụ: connect 192.168.1.50).
    - Game sẽ tự mở với cờ -insecure +sv_setmax 31 -console.
      (Nếu Steam hỏi "Launch Game with custom arguments", bấm Continue.)
@@ -20,9 +21,9 @@
 
 2. TRÊN CÁC MÁY BẠN BÈ (KHÔNG CẦN CÀI PLUGIN!)
    - Đăng nhập Steam và mở Left 4 Dead 2 bình thường (không cần -insecure).
-   - Muốn dùng chung mod súng/skin/map của bạn:
-     Gom hết mod vào 1 Steam Workshop Collection -> gửi link cho cả nhóm
-     bấm "Subscribe to All".
+   - Cắm USB chạy  4_CAI_HUD_8_NGUOI_CHO_BAN_BE.bat:
+     * Chọn [1] để Cài HUD 8–12 người (chỉ 1 file ~600 KB, an toàn VAC).
+     * Chọn [2] để Gỡ HUD (trả lại thanh máu 4 người gốc khi chơi phòng khác).
    - Cách vào phòng:
      * Cách 1 (LAN quán net - mượt nhất, ping 0):
        Bấm phím ~ mở console, gõ đúng dòng:  connect <IP_MAY_CHU_PHONG>
@@ -39,31 +40,28 @@
                        Mặc định 8 người vào phòng sẽ tự được chia đủ 8 nhân
                        vật khác nhau (không trùng ai) kèm giọng nói khớp nhân vật.
    - Đổi nhanh bằng chat: !nick | !rochelle | !coach | !ellis | !bill | !zoey | !francis | !louis
-   - Bảng máu đội (HUD 8–12 người): Đã ẩn thanh 4 người cũ ở dưới và
-     thay bằng 8–12 thẻ chân dung phối màu gọn đẹp ở góc dưới trái (kèm
-     thanh máu xanh lá + số máu, nhấp nháy TOM! / NGA! / CHET).
-   - TRÊN MÁY BẠN BÈ: Cắm USB bấm chạy 4_CAI_HUD_8_NGUOI_CHO_BAN_BE.bat
-     (chỉ chép 1 file .vpk nhỏ ~600 KB trong 2 giây, không cài plugin,
-     không cần -insecure, an toàn VAC 100%).
+   - Bảng máu đội (HUD 8–12 người): Đã ẩn thanh 4 người mặc định ở giữa dưới
+     và thay bằng 8–12 thẻ chân dung phối màu gọn đẹp ở góc dưới trái (kèm
+     thanh máu xanh lá + số máu, nhấp nháy TOM! / NGA! / CHET, hỗ trợ tên
+     tiếng Việt dài không bị lỗi ký tự cuối).
    - Đủ 8 nhân vật sẵn ngay từ đầu: bật tùy chọn [8] trong 2_DOI_DO_KHO_VA_SO_NGUOI.bat
 
-4. ĐỔI ĐỘ KHÓ & SỐ NGƯỜI TỐI ĐA
+4. ĐỔI ĐỘ KHÓ, SỐ NGƯỜI TỐI ĐA & BOT ĐỒNG ĐỘI
    - Bấm đúp file:  2_DOI_DO_KHO_VA_SO_NGUOI.bat
+   - Zombie thường tự động tăng giảm theo số người thật + bot trong phòng
+     (nhóm 2–3 người không bị ngợp lượng zombie của nhóm 8).
    - Có sẵn 3 mức độ khó:
-     [1] Vừa tay   : Tối đa 6 quái đặc biệt, 1 Tank (9k-12k HP ở 7-8 người)
-     [2] Khó căng  : (MẶC ĐỊNH) 8 quái đặc biệt, 2 Tank (11k-15k HP), AI thông minh
-     [3] Địa ngục  : Siêu đông 10-12 quái đặc biệt, 2-3 Tank, bầy zombie dày đặc
-   - Có thể chọn tối đa 8 / 10 / 12 / 16 người chơi và chế độ bot
-     (mặc định = [1] không thả bot kể cả khi nhóm chỉ có 1–3 người thật;
-     có thể đổi sang [4] đủ 4 người như gốc hoặc [8] luôn có sẵn 8 nhân vật).
+     [1] Vừa tay   : TẮT AI_HardSI, quái thường nhẹ, 6 quái đặc biệt, 1 Tank
+     [2] Khó căng  : (MẶC ĐỊNH) BẬT AI_HardSI, 8 quái đặc biệt, 2 Tank
+     [3] Địa ngục  : BẬT AI_HardSI, 10–12 quái đặc biệt, 2–3 Tank, bầy dày đặc
+   - Số người tối đa: 8 / 10 / 12 người (mặc định 12, khớp tối đa 12 thẻ HUD).
+   - Chế độ bot: [1] không thả bot (mặc định), [4] đủ 4 như gốc, [8] đủ 8 sẵn.
 
-5. GỠ BỎ MOD (DÙNG KHI CÀI TRÊN MÁY NHÀ)
+5. GỠ BỎ MOD & TRẢ LẠI HUD GỐC (MÁY NHÀ HOẶC MÁY BẠN BÈ)
    - Bấm đúp file:  3_GO_BO_MOD_KHOI_PHUC.bat
-   - Script sẽ xóa sạch đúng các file bộ USB đã cài, trả game về bản gốc.
+   - Tự khôi phục các file gốc đã sao lưu (như listenserver.cfg), gỡ sạch
+     toàn bộ plugin, file HUD cài lẻ và mọi file/log phát sinh khi chạy.
 
-6. LƯU Ý KHI RA QUÁN NET
-   - Giữ bộ mod Workshop gọn (dưới 2–3 GB) để cả hội không phải chờ tải lâu.
-   - Nếu có map custom nặng, chép sẵn file .vpk vào USB này rồi copy qua
-     thư mục:  Left 4 Dead 2\left4dead2\addons\  trên từng máy.
-   - Máy quán thường đóng băng ổ cứng: lần sau ra quán cứ cắm USB bấm lại
-     1_CAI_VA_MO_GAME_HOST.bat trên máy chủ phòng là xong (chỉ mất 5 giây).
+6. MÃ NGUỒN TỰ VIẾT (DÀNH CHO BẢO TRÌ)
+   - Thư mục source/ lưu đầy đủ mã nguồn: usb_team_hud.sp,
+     usb_dynamic_horde.sp, build_hud_vpk.py và include/l4d2_ems_hud.inc.

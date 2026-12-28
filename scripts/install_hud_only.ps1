@@ -1,71 +1,63 @@
 param(
-    [string]$GamePath = ''
+    [string]$GamePath = '',
+    [switch]$Install,
+    [switch]$Uninstall
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common_l4d2.ps1')
+
 $UsbRoot = Split-Path -Parent $PSScriptRoot
 $VpkSrc = Join-Path $UsbRoot 'pack\addons\usb_8player_hud.vpk'
 
-function Find-L4D2Dir {
-    $regSteam = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
-    if (-not $regSteam) {
-        $regSteam = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam' -ErrorAction SilentlyContinue).InstallPath
-    }
-    $libs = New-Object System.Collections.Generic.List[string]
-    if ($regSteam) {
-        $regSteam = $regSteam -replace '/', '\'
-        $libs.Add($regSteam)
-        $vdf = Join-Path $regSteam 'steamapps\libraryfolders.vdf'
-        if (Test-Path $vdf) {
-            $txt = Get-Content $vdf -Raw -ErrorAction SilentlyContinue
-            foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
-                $p = $m.Groups[1].Value -replace '\\\\', '\'
-                if (-not $libs.Contains($p)) { $libs.Add($p) }
-            }
-        }
-    }
-    foreach ($lib in $libs) {
-        $cand = Join-Path $lib 'steamapps\common\Left 4 Dead 2'
-        if (Test-Path (Join-Path $cand 'left4dead2.exe')) { return $cand }
-    }
-    foreach ($drv in (Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -match '^[A-Z]:\\$' })) {
-        foreach ($sub in @(
-            'Steam\steamapps\common\Left 4 Dead 2',
-            'SteamLibrary\steamapps\common\Left 4 Dead 2',
-            'Programs\Steam\steamapps\common\Left 4 Dead 2',
-            'Games\Steam\steamapps\common\Left 4 Dead 2',
-            'Games\Left 4 Dead 2',
-            'Online Games\Left 4 Dead 2',
-            'Left 4 Dead 2'
-        )) {
-            $cand = Join-Path $drv.Root $sub
-            if (Test-Path (Join-Path $cand 'left4dead2.exe')) { return $cand }
-        }
-    }
-    return $null
-}
-
 Write-Host '================================================' -ForegroundColor Cyan
-Write-Host '  CAI HUD 8 NGUOI (CHAN DUNG + THANH MAU MAU)' -ForegroundColor Cyan
+Write-Host '  CAI / GO HUD 8-12 NGUOI (CHAN DUNG + THANH MAU)' -ForegroundColor Cyan
 Write-Host '  (Khong cai SourceMod, khong can -insecure, VAC-safe)' -ForegroundColor Gray
 Write-Host '================================================' -ForegroundColor Cyan
 
-if (-not (Test-Path $VpkSrc)) {
-    Write-Host "[LOI] Khong tim thay file: $VpkSrc" -ForegroundColor Red
+$found = Resolve-L4D2Info -GamePath $GamePath -NoPrompt:($Install -or $Uninstall)
+if (-not $found) {
+    Write-Host 'Khong tim thay thu muc Left 4 Dead 2.' -ForegroundColor Yellow
     exit 1
 }
 
-$GameDir = if ($GamePath -and (Test-Path (Join-Path $GamePath 'left4dead2.exe'))) { $GamePath } else { Find-L4D2Dir }
-while (-not $GameDir) {
-    $manual = Read-Host 'Nhap duong dan thu muc Left 4 Dead 2 (Enter de thoat)'
-    if (-not $manual) { exit 1 }
-    $manual = $manual.Trim('"').Trim()
-    if (Test-Path (Join-Path $manual 'left4dead2.exe')) { $GameDir = $manual }
-    else { Write-Host 'Khong thay left4dead2.exe o duong dan nay!' -ForegroundColor Red }
+$AddonsDir = Join-Path $found.TargetDir 'addons'
+$VpkDest = Join-Path $AddonsDir 'usb_8player_hud.vpk'
+$isInstalled = Test-Path $VpkDest
+$statusText = if ($isInstalled) { 'Dang cai' } else { 'Chua cai' }
+
+Write-Host "[INFO] Game: $($found.GameDir)" -ForegroundColor Gray
+Write-Host "[INFO] Trang thai HUD hien tai: $statusText" -ForegroundColor $(if ($isInstalled) { 'Green' } else { 'Yellow' })
+
+$mode = ''
+if ($Install) {
+    $mode = '1'
+} elseif ($Uninstall) {
+    $mode = '2'
+} else {
+    Write-Host ''
+    Write-Host '   [1] Cai HUD 8-12 nguoi (choi phong nhom dong)'
+    Write-Host '   [2] Go HUD 8-12 nguoi (tra lai thanh mau 4 nguoi goc khi choi phong thuong)'
+    $mode = (Read-Host 'Nhap 1 hoac 2 (Enter de thoat)').Trim()
 }
 
-$AddonsDir = Join-Path $GameDir 'left4dead2\addons'
-if (-not (Test-Path $AddonsDir)) { New-Item -ItemType Directory -Force -Path $AddonsDir | Out-Null }
-Copy-Item -Force $VpkSrc (Join-Path $AddonsDir 'usb_8player_hud.vpk')
-Write-Host "[OK] Da cai usb_8player_hud.vpk vao: $AddonsDir" -ForegroundColor Green
-Write-Host 'Mo Left 4 Dead 2 binh thuong qua Steam la thay ngay HUD 8 nguoi!' -ForegroundColor Cyan
+if ($mode -eq '1') {
+    if (-not (Test-Path $VpkSrc)) {
+        Write-Host "[LOI] Khong tim thay file: $VpkSrc" -ForegroundColor Red
+        exit 1
+    }
+    if (-not (Test-Path $AddonsDir)) { New-Item -ItemType Directory -Force -Path $AddonsDir | Out-Null }
+    Copy-Item -Force $VpkSrc $VpkDest
+    Write-Host "[OK] Da cai usb_8player_hud.vpk vao: $AddonsDir" -ForegroundColor Green
+    Write-Host 'Mo Left 4 Dead 2 binh thuong qua Steam la thay ngay HUD 8-12 nguoi!' -ForegroundColor Cyan
+} elseif ($mode -eq '2') {
+    if (Test-Path $VpkDest) {
+        Remove-Item -Force $VpkDest
+        Write-Host "[OK] Da go usb_8player_hud.vpk khoi: $AddonsDir" -ForegroundColor Green
+        Write-Host 'Da tra lai thanh mau 4 nguoi goc khi vao choi phong thuong.' -ForegroundColor Cyan
+    } else {
+        Write-Host '[INFO] HUD 8-12 nguoi chua duoc cai nen khong can go.' -ForegroundColor Yellow
+    }
+} else {
+    Write-Host 'Da huy, khong thay doi gi.' -ForegroundColor Gray
+}
